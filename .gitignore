@@ -1,0 +1,14 @@
+# Allow-list: this repo is the mr-engineering tool. Everything else in this folder
+# (your course PDFs, digests, notes, progress) stays private and is never committed.
+/*
+!/.gitignore
+!/README.md
+!/LICENSE
+!/install.py
+!/skill/
+!/agents/
+
+# Inside the allowed folders: never commit environments or caches.
+.venv/
+__pycache__/
+*.pyc

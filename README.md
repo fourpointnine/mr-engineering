@@ -1,0 +1,133 @@
+# Mr Engineering
+
+A Socratic engineering and maths tutor for [Claude Code](https://claude.com/claude-code). It teaches from
+**your own course material** (lecture notes, tutorial sheets, textbooks), checks every result it
+gives you with real maths software, marks your working rather than just your answer, and keeps track
+of what you need to review. It's built to stay cheap. A small, fast model (Claude Haiku) reads your
+documents once and keeps the summaries, so the main tutor never wastes context re-reading PDFs.
+
+It covers engineering and engineering maths: calculus, linear algebra, ODEs, Laplace and Fourier,
+circuits, power electronics, signals, control, statics, dynamics, thermodynamics, fluids and materials.
+
+## How a session goes
+
+1. **Warm-up.** It asks one quick question on a topic you're due to review (spaced repetition).
+2. **Prerequisite check.** Instead of asking "do you know RMS?", it asks you to *work one out*,
+   then fills only the gap it finds.
+3. **Teaching.** Intuition first (the physical picture), then the formal maths with every step and
+   the rule it uses, then a worked example with sanity checks: units and limiting cases.
+4. **Verification.** Every non-trivial result is checked with SymPy, NumPy or SciPy before you see it.
+   Waveforms and graphs are plotted for real.
+5. **Practice.** It sets you 1–2 problems, ideally from your own tutorial sheets, and waits.
+6. **Marking.** You get a verdict, your *first* error quoted and named (sign, units, concept…),
+   one thing you did well, and what to do next. When you're stuck, hints come in steps.
+   It doesn't hand over a full solution until you ask after trying.
+7. **Notes.** It writes LaTeX notes per topic into `notes/` (they render in VS Code, Obsidian, GitHub…)
+   and keeps `notes/_progress.md` with your confidence and review dates.
+
+## Requirements
+
+- [Claude Code](https://claude.com/claude-code), with a Claude subscription or an API key
+- Python 3.10 or newer (`python --version`; on Windows, `py --version`)
+- git, to download and update this repo
+
+No other system packages are needed. PDF handling and the maths libraries are installed
+automatically into a private environment.
+
+## Install
+
+```bash
+git clone <this-repo-url> mr-engineering
+cd mr-engineering
+python install.py          # Windows: py install.py
+```
+
+This copies the skill to `~/.claude/skills/mr-engineering/` and the document-reader agent to
+`~/.claude/agents/course-reader.md`. It then sets up the skill's Python environment (SymPy, NumPy,
+SciPy, Matplotlib, pypdfium2), which takes a minute or two the first time. Restart Claude Code afterwards.
+
+## Use
+
+Put each course's documents in its own folder (subfolders are fine):
+
+```
+my-studies/
+  signals-201/
+    lecture-notes.pdf
+    tutorials/sheet-1.pdf
+    tutorials/sheet-2.pdf
+```
+
+Then:
+
+```bash
+cd my-studies/signals-201
+claude
+```
+
+and type `/mr-engineering`, or just ask, e.g. *"teach me convolution"*, *"quiz me on tutorial sheet 2"*
+or *"mark my answer to Q3"*. Sending a photo of handwritten working is fine too.
+
+The first time, it reads your documents with Claude Haiku. That takes a few seconds per document and
+happens once.
+
+### What it creates in your course folder
+
+| Path | What it is | Keep? |
+|---|---|---|
+| `notes/<topic>.md` | your LaTeX notes, plus `notes/figures/` | yes, they're yours |
+| `notes/_progress.md` | topics, confidence, review dates, misconceptions | yes |
+| `.mr-cache/digests/` | Haiku's summary of each document | yes, they cost a little to regenerate |
+| `.mr-cache/text/`, `pages/`, `manifest.json`, `INDEX.md` | extracted text, page images, change tracking | rebuilt automatically, safe to delete |
+
+Adding, changing, renaming or deleting documents is handled automatically. Every session starts by
+checking file fingerprints, which takes milliseconds. Only new or changed documents are read again,
+and summaries of deleted documents are removed.
+
+## Updating and uninstalling
+
+```bash
+git pull && python install.py      # update
+python install.py --uninstall      # remove the skill, agent and environment (your course folders are left alone)
+```
+
+To edit the skill yourself, install with `python install.py --link`. Your installed copy then links to
+this repo, so edits take effect straight away. On Windows that needs Developer Mode for symlinks;
+without it the installer falls back to copying.
+
+## Good to know
+
+- **Privacy.** Your files stay on your machine, but whatever Claude reads (documents, your working) is
+  sent to Anthropic to be processed, like any Claude Code session. Don't add documents your
+  institution forbids sharing with AI tools.
+- **Academic integrity.** It's designed to make *you* do the thinking. Check your course's rules
+  before using any AI tool on assessed work.
+- **Copyright.** Course PDFs and their summaries usually belong to your lecturer or university.
+  Don't publish them, for example in a public git repo.
+- **Scanned PDFs** without a text layer give little text. The reader can still look at the pages as
+  images, but PDFs with selectable text work much better.
+- **"Agent type 'course-reader' not found"** means Claude Code was already running when you installed.
+  Restart it.
+
+## How it keeps costs down
+
+| Step | Who does it | How often |
+|---|---|---|
+| Detect changed documents | `sync.py` (size + mtime, BLAKE2b hash only when they differ) | every session, ~30 ms |
+| Extract text | `sync.py` (pypdfium2) | once per document version |
+| Summarise each document (formulas, notation, every problem in full, figure descriptions) | `course-reader` on Claude Haiku | once per document version |
+| Look up a detail not in the summary | `course-reader` on Claude Haiku | only when needed |
+| Teach, verify, mark | your main Claude model, reading only the index and the relevant summary | — |
+
+## Layout of this repo
+
+```
+install.py                       installer / updater / uninstaller
+skill/mr-engineering/SKILL.md    the tutor's instructions
+skill/mr-engineering/scripts/    sync.py (document cache), render.py (page → PNG for figures)
+agents/course-reader.md          the Haiku document reader
+```
+
+## License
+
+MIT. See [LICENSE](LICENSE).
