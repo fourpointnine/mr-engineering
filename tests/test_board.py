@@ -82,5 +82,80 @@ class Files(unittest.TestCase):
         self.assertEqual((assets / "board.js").read_bytes(), (board.ASSETS / "board.js").read_bytes())
 
 
+class Server(unittest.TestCase):
+    def setUp(self):
+        import threading
+
+        self.tmp = tempfile.TemporaryDirectory()
+        self.course = Path(self.tmp.name)
+        board.add_block(self.course, "RMS", "Step 1", "$x$", NOW)
+        (self.course / "secret.txt").write_text("private", encoding="utf-8")
+        self.srv = board.make_server(self.course)
+        self.port = self.srv.server_address[1]
+        threading.Thread(target=self.srv.serve_forever, daemon=True).start()
+
+    def tearDown(self):
+        self.srv.shutdown()
+        self.srv.server_close()
+        self.tmp.cleanup()
+
+    def get(self, path):
+        import urllib.error
+        import urllib.request
+
+        try:
+            with urllib.request.urlopen(f"http://127.0.0.1:{self.port}{path}", timeout=3) as r:
+                return r.status, r.read()
+        except urllib.error.HTTPError as e:
+            e.close()
+            return e.code, b""
+
+    def test_binds_localhost(self):
+        self.assertEqual(self.srv.server_address[0], "127.0.0.1")
+
+    def test_serves_board_page(self):
+        status, body = self.get("/2026-12-05-rms.html")
+        self.assertEqual(status, 200)
+        self.assertIn(b"window.BOARD", body)
+
+    def test_state_reports_version_change(self):
+        _, raw = self.get("/api/state?board=2026-12-05-rms")
+        before = json.loads(raw)
+        self.assertEqual(before["current"], "2026-12-05-rms")
+        import time
+
+        time.sleep(0.01)
+        board.add_block(self.course, "RMS", "Step 2", "$y$", NOW)
+        after = json.loads(self.get("/api/state?board=2026-12-05-rms")[1])
+        self.assertNotEqual(before["version"], after["version"])
+        missing = json.loads(self.get("/api/state?board=../secret")[1])
+        self.assertEqual(missing["version"], "0")
+
+    def test_no_path_traversal(self):
+        for p in ("/../secret.txt", "/..%2fsecret.txt", "/%2e%2e/secret.txt", "/assets/../../secret.txt"):
+            status, body = self.get(p)
+            self.assertNotIn(b"private", body, p)
+
+    def test_ping_identifies_course(self):
+        data = json.loads(self.get("/api/ping")[1])
+        self.assertEqual(data["course"], str(self.course.resolve()))
+
+    def test_find_server_rejects_other_course(self):
+        other = tempfile.TemporaryDirectory()
+        try:
+            o = Path(other.name)
+            (o / ".mr-cache").mkdir()
+            (o / ".mr-cache" / "board-server.json").write_text(json.dumps({"port": self.port}))
+            self.assertIsNone(board.find_server(o))  # port is alive but serves another course
+            (self.course / ".mr-cache").mkdir(exist_ok=True)
+            (self.course / ".mr-cache" / "board-server.json").write_text(json.dumps({"port": self.port}))
+            found = board.find_server(self.course)
+            self.assertEqual(found[0], self.port)
+            (o / ".mr-cache" / "board-server.json").write_text(json.dumps({"port": 1}))
+            self.assertIsNone(board.find_server(o))  # nothing listening
+        finally:
+            other.cleanup()
+
+
 if __name__ == "__main__":
     unittest.main()

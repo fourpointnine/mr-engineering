@@ -158,3 +158,183 @@ def add_block(course: Path, topic: str, title: str, body: str, now: datetime) ->
     write_html(md)
     write_index(course)
     return md
+
+
+# ---------------------------------------------------------------- live server
+
+IDLE_NO_REQUESTS = 10 * 60      # seconds without any request (no tab open) before the server stops
+IDLE_NO_CHANGES = 6 * 60 * 60   # seconds without a board change before it stops anyway
+
+
+def _server_file(course: Path) -> Path:
+    return course / ".mr-cache" / "board-server.json"
+
+
+def make_server(course: Path, port: int = 0):
+    """A localhost-only HTTP server for <course>/notes/boards plus /api/state and /api/ping."""
+    import time
+    from functools import partial
+    from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+    from urllib.parse import parse_qs, urlsplit
+
+    course = course.resolve()
+    root = boards_dir(course)
+    root.mkdir(parents=True, exist_ok=True)
+
+    class Handler(SimpleHTTPRequestHandler):
+        def do_GET(self):
+            self.server.last_request = time.time()
+            url = urlsplit(self.path)
+            if url.path == "/api/state":
+                self.server.last_poll = time.time()
+                name = parse_qs(url.query).get("board", [""])[0]
+                md = root / f"{name}.md"
+                version = str(md.stat().st_mtime_ns) if NAME_RE.match(name) and md.is_file() else "0"
+                return self._json({"current": get_current(course), "version": version})
+            if url.path == "/api/ping":
+                return self._json({"course": str(course), "since_poll": time.time() - self.server.last_poll})
+            if url.path == "/":
+                current = get_current(course)
+                self.send_response(302)
+                self.send_header("Location", f"/{current}.html" if current else "/index.html")
+                self.end_headers()
+                return
+            return super().do_GET()
+
+        def _json(self, data):
+            body = json.dumps(data).encode()
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def end_headers(self):
+            if not self.path.startswith("/assets/"):
+                self.send_header("Cache-Control", "no-store")
+            super().end_headers()
+
+        def log_message(self, *args):
+            pass
+
+    srv = ThreadingHTTPServer(("127.0.0.1", port), partial(Handler, directory=str(root)))
+    srv.daemon_threads = True
+    srv.last_request = time.time()
+    srv.last_poll = 0.0
+    return srv
+
+
+def find_server(course: Path):
+    """(port, seconds since a tab last polled) of this course's running server, or None."""
+    import urllib.request
+
+    try:
+        port = int(json.loads(_server_file(course).read_text(encoding="utf-8"))["port"])
+        with urllib.request.urlopen(f"http://127.0.0.1:{port}/api/ping", timeout=0.5) as r:
+            data = json.loads(r.read())
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+    if data.get("course") != str(course.resolve()):
+        return None
+    return port, float(data.get("since_poll", 1e9))
+
+
+def ensure_server(course: Path):
+    """Reuse this course's server or start one detached. Returns (port, since_poll, started)."""
+    import os
+    import subprocess
+    import time
+
+    found = find_server(course)
+    if found:
+        return found[0], found[1], False
+    kwargs = {"stdin": subprocess.DEVNULL, "stdout": subprocess.DEVNULL, "stderr": subprocess.DEVNULL}
+    if os.name == "nt":
+        kwargs["creationflags"] = subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP
+    else:
+        kwargs["start_new_session"] = True
+    subprocess.Popen([sys.executable, str(Path(__file__).resolve()), "serve", str(course)], **kwargs)
+    deadline = time.time() + 5
+    while time.time() < deadline:
+        time.sleep(0.1)
+        found = find_server(course)
+        if found:
+            return found[0], found[1], True
+    sys.exit("could not start the board server; the saved board still opens from disk")
+
+
+def serve(course: Path) -> None:
+    import os
+    import time
+
+    course = course.resolve()
+    srv = make_server(course)
+    port = srv.server_address[1]
+    info = _server_file(course)
+    info.parent.mkdir(parents=True, exist_ok=True)
+    info.write_text(json.dumps({"port": port, "pid": os.getpid(), "course": str(course)}), encoding="utf-8")
+    srv.timeout = 1.0
+    try:
+        while True:
+            srv.handle_request()
+            now = time.time()
+            mds = list(boards_dir(course).glob("*.md"))
+            last_change = max((p.stat().st_mtime for p in mds), default=now)
+            if now - srv.last_request > IDLE_NO_REQUESTS or now - last_change > IDLE_NO_CHANGES:
+                break
+    finally:
+        srv.server_close()
+        try:
+            if json.loads(info.read_text(encoding="utf-8")).get("pid") == os.getpid():
+                info.unlink()
+        except (OSError, ValueError):
+            pass
+
+
+# ---------------------------------------------------------------- command line
+
+def open_board(course: Path, topic: str) -> None:
+    import webbrowser
+
+    md = ensure_board(course, topic, date.today())
+    set_current(course, md.stem)
+    sync_assets(course)
+    write_html(md)
+    write_index(course)
+    port, since_poll, started = ensure_server(course)
+    url = f"http://127.0.0.1:{port}/{md.stem}.html"
+    if started or since_poll > 5:  # no tab is following the session yet
+        webbrowser.open(url)
+        print(f"opened {url}")
+    else:
+        print(f"tab already open, switched to {url}")
+    print(f"saved board: {md.with_suffix('.html')}")
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    for name in ("open", "add"):
+        p = sub.add_parser(name)
+        p.add_argument("course", type=Path)
+        p.add_argument("topic")
+        if name == "add":
+            p.add_argument("--title", required=True)
+    sub.add_parser("serve").add_argument("course", type=Path)
+    args = ap.parse_args()
+    course = args.course.expanduser().resolve()
+
+    if args.cmd == "open":
+        open_board(course, args.topic)
+    elif args.cmd == "add":
+        body = sys.stdin.buffer.read().decode("utf-8")
+        if not body.strip():
+            sys.exit("nothing on stdin: pass the block's Markdown + LaTeX on stdin")
+        md = add_block(course, args.topic, args.title, body, datetime.now())
+        print(f"added to {md.with_suffix('.html').name}")
+    else:
+        serve(course)
+
+
+if __name__ == "__main__":
+    main()
