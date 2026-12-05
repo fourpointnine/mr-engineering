@@ -22,7 +22,11 @@ circuits, power electronics, signals, control, statics, dynamics, thermodynamics
 6. **Marking.** You get a verdict, your *first* error quoted and named (sign, units, concept…),
    one thing you did well, and what to do next. When you're stuck, hints come in steps.
    It doesn't hand over a full solution until you ask after trying.
-7. **Notes.** It writes LaTeX notes per topic into `notes/` (they render in VS Code, Obsidian, GitHub…)
+7. **The board.** The terminal can't show real equations, so a browser tab opens beside it at the
+   start of a session. Fractions, integrals, matrices and worked steps appear there typeset,
+   newest at the bottom, updating by themselves. Short bits like `sin²x` or `V_m sin ωt` stay in the
+   terminal. Each session's board is saved in `notes/boards/` and opens later from disk, offline.
+8. **Notes.** It writes LaTeX notes per topic into `notes/` (they render in VS Code, Obsidian, GitHub…)
    and keeps `notes/_progress.md` with your confidence and review dates.
 
 ## Requirements
@@ -77,6 +81,7 @@ happens once.
 |---|---|---|
 | `notes/<topic>.md` | your LaTeX notes, plus `notes/figures/` | yes, they're yours |
 | `notes/_progress.md` | topics, confidence, review dates, misconceptions | yes |
+| `notes/boards/` | each session's board (`<date>-<topic>.html` + `.md` source), `index.html` lists them | yes, open them any time |
 | `.mr-cache/digests/` | Haiku's summary of each document | yes, they cost a little to regenerate |
 | `.mr-cache/text/`, `pages/`, `manifest.json`, `INDEX.md` | extracted text, page images, change tracking | rebuilt automatically, safe to delete |
 
@@ -104,6 +109,8 @@ without it the installer falls back to copying.
   before using any AI tool on assessed work.
 - **Copyright.** Course PDFs and their summaries usually belong to your lecturer or university.
   Don't publish them, for example in a public git repo.
+- **The board's server** listens only on your own machine (`127.0.0.1`) and stops by itself
+  10 minutes after you close the tab. Closed the tab by accident? Ask Claude to reopen the board.
 - **Scanned PDFs** without a text layer give little text. The reader can still look at the pages as
   images, but PDFs with selectable text work much better.
 - **"Agent type 'course-reader' not found"** means Claude Code was already running when you installed.
@@ -124,7 +131,10 @@ without it the installer falls back to copying.
 ```
 install.py                       installer / updater / uninstaller
 skill/mr-engineering/SKILL.md    the tutor's instructions
-skill/mr-engineering/scripts/    sync.py (document cache), render.py (page → PNG for figures)
+skill/mr-engineering/scripts/    sync.py (document cache), render.py (page → PNG for figures),
+                                 board.py (the maths board: files, live localhost server)
+skill/mr-engineering/board-assets/  board page code + vendored KaTeX and marked (MIT, see LICENSES.md)
+tests/                           python3 -m unittest discover -s tests ; node tests/test_board_js.mjs
 agents/course-reader.md          the Haiku document reader
 ```
 
