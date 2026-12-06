@@ -25,7 +25,9 @@ circuits, power electronics, signals, control, statics, dynamics, thermodynamics
 7. **The board.** The terminal can't show real equations, so a browser tab opens beside it at the
    start of a session. Fractions, integrals, matrices and worked steps appear there typeset,
    newest at the bottom, updating by themselves. Short bits like `sin²x` or `V_m sin ωt` stay in the
-   terminal. Each session's board is saved in `notes/boards/` and opens later from disk, offline.
+   terminal. Circuits are drawn there too (Schemdraw), one diagram per switching state with the
+   conducting path highlighted, alongside simulated waveforms. Each session's board is saved in
+   `notes/boards/` and opens later from disk, offline, with its diagrams embedded.
 8. **Notes.** It writes LaTeX notes per topic into `notes/` (they render in VS Code, Obsidian, GitHub…)
    and keeps `notes/_progress.md` with your confidence and review dates.
 
@@ -48,7 +50,7 @@ python install.py          # Windows: py install.py
 
 This copies the skill to `~/.claude/skills/mr-engineering/` and the document-reader agent to
 `~/.claude/agents/course-reader.md`. It then sets up the skill's Python environment (SymPy, NumPy,
-SciPy, Matplotlib, pypdfium2), which takes a minute or two the first time. Restart Claude Code afterwards.
+SciPy, Matplotlib, Schemdraw, pypdfium2), which takes a minute or two the first time. Restart Claude Code afterwards.
 
 ## Use
 
@@ -132,7 +134,8 @@ without it the installer falls back to copying.
 install.py                       installer / updater / uninstaller
 skill/mr-engineering/SKILL.md    the tutor's instructions
 skill/mr-engineering/scripts/    sync.py (document cache), render.py (page → PNG for figures),
-                                 board.py (the maths board: files, live localhost server)
+                                 board.py (the maths board: files, live localhost server),
+                                 figure.py (theme-aware circuit diagrams and waveform plots)
 skill/mr-engineering/board-assets/  board page code + vendored KaTeX and marked (MIT, see LICENSES.md)
 tests/                           python3 -m unittest discover -s tests ; node tests/test_board_js.mjs
 agents/course-reader.md          the Haiku document reader

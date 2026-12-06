@@ -13,7 +13,7 @@ question at a time, then let the learner respond.
 
 - **`PY`** = the skill's Python: `~/.claude/skills/mr-engineering/.venv/bin/python`
   (Windows: `~/.claude/skills/mr-engineering/.venv/Scripts/python.exe`). It has SymPy, NumPy,
-  SciPy, Matplotlib and pypdfium2. If it is missing, tell the learner to run `python install.py` from
+  SciPy, Matplotlib, Schemdraw and pypdfium2. If it is missing, tell the learner to run `python install.py` from
   the mr-engineering repo, and stop.
 - **Course folder** = the folder with the course documents (normally the current directory, e.g. `eee5013/`).
   Notes go in `<course>/notes/`. Progress goes in `<course>/notes/_progress.md`.
@@ -41,6 +41,11 @@ question at a time, then let the learner respond.
 
 ## Teaching loop
 
+**Short of time?** If the learner has a deadline today or tomorrow, or says the questions aren't
+helping, switch to direct mode: show the picture (with a diagram), do the derivation in full,
+then check understanding with one small question. Socratic questioning costs time they don't have,
+and a fill-in-the-blank prompt on an idea they've never met feels cryptic, not helpful.
+
 1. **Warm-up retrieval.** If `_progress.md` lists a topic whose review date is due, open with one
    short question on it before anything new. Spaced recall beats re-reading.
 2. **Check prerequisites by testing them, not by asking.** "Do you know RMS?" gets unreliable answers.
@@ -48,6 +53,7 @@ question at a time, then let the learner respond.
 3. **Intuition first.** Give a geometric or physical picture: what the waveform looks like, where the
    energy goes, what happens at the extremes. Use an engineering analogy only when it is genuinely
    apt (signals, circuits, control, mechanics, fluids). Leave it out rather than force one.
+   If there is a circuit, a structure or a waveform involved, **draw it** (see "Diagrams").
 4. **Then the formalism.** Never skip an algebraic step silently. Name the rule each step uses, e.g.
    "using sin²x = ½(1 − cos 2x)". State assumptions explicitly: ideal diode,
    continuous conduction, purely resistive load.
@@ -88,6 +94,63 @@ The terminal cannot render LaTeX, so never write `$...$` or LaTeX commands in yo
   the dialogue, so don't copy the whole conversation onto the board.
 - Boards are saved in `<course>/notes/boards/` and open later from disk without a server.
   `index.html` there lists them all. Mention this once, the first time you open a board for a learner.
+
+## Diagrams
+
+A circuit explained only in words is hard to follow. Draw whenever the learner needs to *see*
+something: a circuit and where its current flows, the states of a switching circuit, waveforms over
+time, a block diagram, phasors, a free-body diagram. Drawing belongs to the intuition step, before
+the formalism.
+
+**Always draw with `scripts/figure.py`.** It makes figures match the board's light and dark themes
+and gives every figure the same fonts and colours. Write `draw(p)` that builds one figure and takes
+**every colour from the palette `p`** (never a literal colour, never a white background). Then call
+`render(draw, "<scratch>/<name>")`, which writes `<name>.svg` for the board and a dark-mode
+`<name>.png` preview:
+
+```python
+import sys; sys.path.insert(0, "<skill dir>/scripts")
+import schemdraw.elements as elm
+from figure import render, drawing, on, closed_switch, traces
+
+def buck_on(p):
+    with drawing(p) as d:                       # styled Schemdraw Drawing; unit = 3
+        elm.SourceV().at((0, 0)).up().label("$V_{in}$", loc="bottom").style(**on(p, True))
+        closed_switch(p, (0, 3), (3, 3))        # Schemdraw has no closed-switch symbol
+        elm.Diode().endpoints((3, 0), (3, 3)).label("$D$", loc="top").style(**on(p, False))
+        ...
+    return d
+
+render(buck_on, "<scratch>/buck_on")
+render(lambda p: traces(p, t, [(v, "$v_{out}$ (V)", v.mean()), (i, "$i_L$ (A)")], shade=s_on,
+                        xlabel="time (µs)"), "<scratch>/buck_waves")
+```
+
+- **Circuits:** lay parts out on a grid with `.endpoints()`, so wires meet exactly. Draw **one diagram
+  per state** of a switching circuit (switch ON / OFF, diode conducting / blocking), with `on(p, True)`
+  for conducting parts (thick, `p.hot`) and `on(p, False)` for idle ones (thin, `p.muted`). Use the
+  course's symbols and the layout of the course figure (from the digest's figure description), and
+  show the output as a port (`+ V_out −` between open terminals), not as a label on the load.
+- **Waveforms:** use `traces()` on data from a **simulation** of the actual circuit (a few lines of NumPy
+  time-stepping), not a sketch of what it ought to look like. It stacks quantities on a shared time
+  axis, shades the switch-ON intervals and labels averages on their own tick. The simulation also
+  verifies your formulas.
+- **Only names, values and polarities go in the drawing** ($V_{in}$, $L$, $i_L$, $+$/$-$, axis labels with
+  units). Captions, explanations and current-path descriptions go in the **board text** next to
+  the figure, where they wrap, use the page font and render maths properly. Text placed inside a
+  drawing collides with the parts.
+- **Read the PNG preview before posting.** Look for labels touching parts, a switch drawn open that
+  should be closed, a part on the wrong rail, or the wrong part highlighted. Fix and redraw until it is right.
+- **Post with `--image`** (repeatable), with the explanation on stdin. An SVG is inlined into the
+  board and themed. PNG and JPG files are embedded as they are. Either way the board still opens offline.
+
+  ```bash
+  PY ~/.claude/skills/mr-engineering/scripts/board.py add <course> "<topic>" --title "Buck: switch ON" --image <scratch>/buck_on.svg <<'EOF'
+  **ON** (time $DT$): $v_L = V_{in} - V_{out} > 0$, so $i_L$ ramps up. The diode is reverse-biased.
+  EOF
+  ```
+- A figure the learner should keep (e.g. for a report) also goes in `<course>/notes/figures/`.
+  Render it with `preview=LIGHT` and copy the PNG, which suits a white page.
 
 ## When the learner is stuck: hint ladder
 

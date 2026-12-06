@@ -56,6 +56,55 @@ class Files(unittest.TestCase):
         self.assertIn('href="assets/katex.min.css"', html)
         self.assertIn('src="assets/board.js"', html)
 
+    SVG = """<?xml version="1.0" encoding="utf-8"?>
+<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN" "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="4pt" height="4pt">
+ <metadata>made with $tool$</metadata>
+ <defs><path id="glyph-V" d="M 0 0"/><clipPath id="clip1"><rect width="4"/></clipPath></defs>
+
+ <g style="fill: #010101; stroke: #040404" onclick="alert(1)"><use xlink:href="#glyph-V"/></g>
+ <path clip-path="url(#clip1)" style="stroke: #050505"/>
+ <script>alert(1)</script>
+</svg>
+"""
+
+    def test_svg_is_inlined_and_themed(self):
+        svg = self.course / "buck on.svg"
+        svg.write_text(self.SVG, encoding="utf-8")
+        tag = board.image_tag(svg)
+        self.assertTrue(tag.startswith('<svg class="figure" role="img" aria-label="buck on" '))
+        self.assertNotIn("\n", tag)  # one line, so marked keeps it as a single HTML block
+        self.assertNotIn("$", tag)   # nothing the maths protector could grab
+        for gone in ("<?xml", "<!DOCTYPE", "<metadata", "<script", "onclick"):
+            self.assertNotIn(gone, tag)
+        # placeholder colours become the board's theme variables
+        self.assertIn("fill: var(--fg); stroke: var(--hot)", tag)
+        self.assertIn("stroke: var(--accent)", tag)
+        # ids and their references get the same per-figure prefix, so two figures can't clash
+        prefix = re.search(r'id="(f[0-9a-f]{8})-glyph-V"', tag).group(1)
+        self.assertIn(f'xlink:href="#{prefix}-glyph-V"', tag)
+        self.assertIn(f'url(#{prefix}-clip1)', tag)
+
+    def test_image_tag_png_and_unknown_type(self):
+        png = self.course / "w.png"
+        png.write_bytes(b"\x89PNG\r\n\x1a\n")
+        tag = board.image_tag(png)
+        self.assertTrue(tag.startswith('<img class="figure" alt="w" '))
+        self.assertIn('src="data:image/png;base64,', tag)
+        bad = self.course / "w.pdf"
+        bad.write_bytes(b"%PDF")
+        with self.assertRaises(ValueError):
+            board.image_tag(bad)
+
+    def test_add_block_with_images(self):
+        svg = self.course / "fig.svg"
+        svg.write_text('<svg xmlns="http://www.w3.org/2000/svg"/>', encoding="utf-8")
+        md = board.add_block(self.course, "Choppers", "Buck", "Text first.", NOW, images=[svg])
+        text = md.read_text(encoding="utf-8")
+        self.assertIn('Text first.\n\n<svg class="figure" ', text)
+        md = board.add_block(self.course, "Choppers", "Only a figure", "", NOW, images=[svg])
+        self.assertIn("## Only a figure\n<!-- 14:32 -->\n\n<svg ", md.read_text(encoding="utf-8"))
+
     def test_html_escapes_script_close(self):
         md = board.add_block(self.course, "T", "Odd", "text </script><script>alert(1)</script>", NOW)
         html = md.with_suffix(".html").read_text(encoding="utf-8")

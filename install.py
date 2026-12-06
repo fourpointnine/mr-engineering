@@ -8,7 +8,7 @@
 What it does:
   1. Puts the skill in  <claude dir>/skills/mr-engineering/
   2. Puts the agent in  <claude dir>/agents/course-reader.md
-  3. Creates  <claude dir>/skills/mr-engineering/.venv  with SymPy, NumPy, SciPy, Matplotlib and
+  3. Creates  <claude dir>/skills/mr-engineering/.venv  with SymPy, NumPy, SciPy, Matplotlib, Schemdraw and
      pypdfium2. These are only used by the skill and don't touch your system Python.
 <claude dir> is ~/.claude, or $CLAUDE_CONFIG_DIR if you set it.
 """
@@ -76,7 +76,7 @@ def make_venv(skill_dir: Path) -> None:
         check=True,
     )
     subprocess.run(
-        [str(py), "-c", "import sympy, numpy, scipy, matplotlib, pypdfium2"], check=True
+        [str(py), "-c", "import sympy, numpy, scipy, matplotlib, schemdraw, pypdfium2"], check=True
     )
 
 

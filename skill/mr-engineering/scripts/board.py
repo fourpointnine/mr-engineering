@@ -11,6 +11,8 @@ offline from disk, and index.html lists every board. The server only listens on 
 stops by itself when no tab has asked for anything for a while.
 """
 import argparse
+import base64
+import hashlib
 import html
 import json
 import re
@@ -149,10 +151,54 @@ def write_index(course: Path) -> Path:
     return out
 
 
-def add_block(course: Path, topic: str, title: str, body: str, now: datetime) -> Path:
+IMAGE_TYPES = {".svg": "image/svg+xml", ".png": "image/png", ".jpg": "image/jpeg",
+               ".jpeg": "image/jpeg", ".gif": "image/gif", ".webp": "image/webp"}
+
+
+# figure.py draws in these placeholder colours. An inlined SVG gets them swapped for the board's
+# CSS variables, so a figure follows the page's light or dark theme instead of sitting in a white box.
+THEME = {"ink": ("#010101", "var(--fg)"), "muted": ("#020202", "var(--muted)"),
+         "rule": ("#030303", "var(--rule)"), "hot": ("#040404", "var(--hot)"),
+         "wave": ("#050505", "var(--accent)")}
+
+
+def svg_inline(path: Path) -> str:
+    """An SVG as one line of inline markup: themed colours, ids made unique, no scripts or `$`."""
+    svg = path.read_text(encoding="utf-8")
+    svg = re.sub(r"<\?xml.*?\?>|<!DOCTYPE.*?>|<metadata>.*?</metadata>|<!--.*?-->", "", svg, flags=re.S)
+    svg = re.sub(r"<script\b.*?</script>", "", svg, flags=re.S | re.I)
+    svg = re.sub(r"""\son\w+\s*=\s*("[^"]*"|'[^']*')""", "", svg, flags=re.I)
+    uid = "f" + hashlib.sha1(svg.encode("utf-8")).hexdigest()[:8]
+    svg = re.sub(r'\bid="([^"]+)"', rf'id="{uid}-\1"', svg)
+    svg = re.sub(r"url\(#([^)]+)\)", rf"url(#{uid}-\1)", svg)
+    svg = re.sub(r'href="#([^"]+)"', rf'href="#{uid}-\1"', svg)
+    for placeholder, var in THEME.values():
+        svg = re.sub(placeholder, var, svg, flags=re.I)
+    svg = svg.replace("$", "&#36;")  # keep the maths protector off it
+    svg = " ".join(svg.split())      # one line, so marked keeps it as a single HTML block
+    alt = html.escape(path.stem, quote=True)
+    return re.sub(r"<svg\b", f'<svg class="figure" role="img" aria-label="{alt}"', svg, count=1)
+
+
+def image_tag(path: Path) -> str:
+    """A figure as one line of HTML: SVG inlined and themed, other images embedded as a data URI."""
+    kind = IMAGE_TYPES.get(path.suffix.lower())
+    if kind is None:
+        raise ValueError(f"{path.name}: images must be one of {', '.join(sorted(IMAGE_TYPES))}")
+    if path.suffix.lower() == ".svg":
+        return svg_inline(path)
+    data = base64.b64encode(path.read_bytes()).decode("ascii")
+    alt = html.escape(path.stem, quote=True)
+    return f'<img class="figure" alt="{alt}" src="data:{kind};base64,{data}">'
+
+
+def add_block(course: Path, topic: str, title: str, body: str, now: datetime,
+              images: "list[Path] | None" = None) -> Path:
+    parts = [body.strip()] if body.strip() else []
+    parts += [image_tag(p) for p in images or []]
     md = ensure_board(course, topic, now.date())
     with md.open("a", encoding="utf-8") as f:
-        f.write(f"\n## {title.strip()}\n<!-- {now:%H:%M} -->\n\n{body.strip()}\n")
+        f.write(f"\n## {title.strip()}\n<!-- {now:%H:%M} -->\n\n" + "\n\n".join(parts) + "\n")
     set_current(course, md.stem)
     sync_assets(course)
     write_html(md)
@@ -320,6 +366,8 @@ def main() -> None:
         p.add_argument("topic")
         if name == "add":
             p.add_argument("--title", required=True)
+            p.add_argument("--image", type=Path, action="append", default=[], metavar="FILE",
+                           help="embed an SVG/PNG/JPG figure after the text (repeatable)")
     sub.add_parser("serve").add_argument("course", type=Path)
     args = ap.parse_args()
     course = args.course.expanduser().resolve()
@@ -327,10 +375,17 @@ def main() -> None:
     if args.cmd == "open":
         open_board(course, args.topic)
     elif args.cmd == "add":
-        body = sys.stdin.buffer.read().decode("utf-8")
-        if not body.strip():
-            sys.exit("nothing on stdin: pass the block's Markdown + LaTeX on stdin")
-        md = add_block(course, args.topic, args.title, body, datetime.now())
+        body = "" if args.image and sys.stdin.isatty() else sys.stdin.buffer.read().decode("utf-8")
+        if not body.strip() and not args.image:
+            sys.exit("nothing on stdin: pass the block's Markdown + LaTeX on stdin, or --image FILE")
+        for p in args.image:
+            if not p.expanduser().is_file():
+                sys.exit(f"no such image: {p}")
+        try:
+            md = add_block(course, args.topic, args.title, body, datetime.now(),
+                           images=[p.expanduser() for p in args.image])
+        except ValueError as e:
+            sys.exit(str(e))
         print(f"added to {md.with_suffix('.html').name}")
     else:
         serve(course)

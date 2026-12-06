@@ -3,3 +3,4 @@ numpy>=1.26
 scipy>=1.11
 matplotlib>=3.8
 pypdfium2>=4.30
+schemdraw>=0.19

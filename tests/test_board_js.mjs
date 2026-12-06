@@ -37,6 +37,20 @@ const tests = {
     const { maths } = protectMath("x $\\alpha_{1}\\\\\\beta$ y");
     assert.deepEqual(maths, [{ tex: "\\alpha_{1}\\\\\\beta", display: false }]);
   },
+  "embedded image passes through next to maths"() {
+    const img = '<img alt="buck" style="max-width:100%" src="data:image/svg+xml;base64,PHN2Zy8+">';
+    const html = render("Buck, $v_L = V_{in} - V_{out}$:\n\n" + img + "\n");
+    assert.equal(count(html, "<img "), 1);
+    assert.equal(count(html, "&lt;img"), 0);
+    assert.equal(count(html, 'class="katex"'), 1);
+  },
+  "inline SVG figure passes through as markup"() {
+    const svg = '<svg class="figure" role="img" aria-label="buck" viewBox="0 0 4 4"> <g style="fill: var(--fg)"><path d="M 0 0 L 4 4"/></g> </svg>';
+    const html = render("Text $x_1$\n\n" + svg + "\n\nMore *text*.");
+    assert.equal(count(html, '<svg class="figure"'), 1);
+    assert.equal(count(html, "&lt;svg"), 0);
+    assert.equal(count(html, "<em>"), 1);
+  },
   "bad LaTeX does not throw"() {
     const html = render("$\\frac{1}{$");
     assert.ok(html.length > 0);
