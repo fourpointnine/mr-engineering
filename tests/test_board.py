@@ -54,7 +54,16 @@ class Files(unittest.TestCase):
         self.assertEqual(data["name"], "2026-12-05-rms")
         self.assertEqual(data["version"], str(md.stat().st_mtime_ns))
         self.assertIn('href="assets/katex.min.css"', html)
-        self.assertIn('src="assets/board.js"', html)
+        self.assertIn(f'src="{board.asset_url("board.js")}"', html)
+        self.assertIn(f'href="{board.asset_url("board.css")}"', html)
+
+    def test_asset_url_changes_with_content(self):
+        # A browser that cached an older board.css must not reuse it with a newer board
+        # (the stale copy lacked --hot and left figures dark on dark).
+        url = board.asset_url("board.css")
+        self.assertRegex(url, r"^assets/board\.css\?v=[0-9a-f]{10}$")
+        self.assertEqual(url, board.asset_url("board.css"))
+        self.assertNotEqual(url.split("?v=")[1], board.asset_url("board.js").split("?v=")[1])
 
     SVG = """<?xml version="1.0" encoding="utf-8"?>
 <!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN" "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">
@@ -166,6 +175,16 @@ class Server(unittest.TestCase):
         status, body = self.get("/2026-12-05-rms.html")
         self.assertEqual(status, 200)
         self.assertIn(b"window.BOARD", body)
+
+    def test_assets_revalidated_and_versioned_url_served(self):
+        import urllib.request
+
+        with urllib.request.urlopen(f"http://127.0.0.1:{self.port}/{board.asset_url('board.css')}", timeout=3) as r:
+            self.assertEqual(r.status, 200)
+            self.assertEqual(r.headers["Cache-Control"], "no-cache")
+            self.assertIn(b"--hot", r.read())
+        with urllib.request.urlopen(f"http://127.0.0.1:{self.port}/2026-12-05-rms.html", timeout=3) as r:
+            self.assertEqual(r.headers["Cache-Control"], "no-store")
 
     def test_state_reports_version_change(self):
         _, raw = self.get("/api/state?board=2026-12-05-rms")

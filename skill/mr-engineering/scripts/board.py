@@ -69,6 +69,13 @@ def sync_assets(course: Path) -> None:
         shutil.copyfile(src, dest)
 
 
+def asset_url(name: str) -> str:
+    """assets/<name>?v=<content hash>: a changed asset gets a new URL, so a browser never pairs a
+    new board with a stylesheet it cached earlier (that left figures uncoloured: dark on dark)."""
+    digest = hashlib.sha1((ASSETS / name).read_bytes()).hexdigest()[:10]
+    return f"assets/{name}?v={digest}"
+
+
 def ensure_board(course: Path, topic: str, day: date) -> Path:
     """Today's board file for this topic, created with its heading if new."""
     d = boards_dir(course)
@@ -98,7 +105,7 @@ def write_html(md: Path) -> Path:
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{title}</title>
 <link rel="stylesheet" href="assets/katex.min.css">
-<link rel="stylesheet" href="assets/board.css">
+<link rel="stylesheet" href="{asset_url("board.css")}">
 </head>
 <body>
 <header class="bar"><a href="index.html">All boards</a><span id="status"></span></header>
@@ -106,7 +113,7 @@ def write_html(md: Path) -> Path:
 <script>window.BOARD = {payload};</script>
 <script src="assets/katex.min.js"></script>
 <script src="assets/marked.umd.js"></script>
-<script src="assets/board.js"></script>
+<script src="{asset_url("board.js")}"></script>
 </body>
 </html>
 """
@@ -136,7 +143,7 @@ def write_index(course: Path) -> Path:
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Boards — {html.escape(course.resolve().name)}</title>
-<link rel="stylesheet" href="assets/board.css">
+<link rel="stylesheet" href="{asset_url("board.css")}">
 </head>
 <body>
 <main><article id="board"><h1>Boards — {html.escape(course.resolve().name)}</h1>
@@ -256,8 +263,9 @@ def make_server(course: Path, port: int = 0):
             self.wfile.write(body)
 
         def end_headers(self):
-            if not self.path.startswith("/assets/"):
-                self.send_header("Cache-Control", "no-store")
+            # Assets may be cached but must be revalidated (cheap on localhost): an updated skill
+            # ships a new board.css, and a stale cached copy would break the figure colours.
+            self.send_header("Cache-Control", "no-cache" if self.path.startswith("/assets/") else "no-store")
             super().end_headers()
 
         def log_message(self, *args):
