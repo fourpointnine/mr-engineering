@@ -28,6 +28,8 @@ circuits, power electronics, signals, control, statics, dynamics, thermodynamics
    terminal. Circuits are drawn there too (Schemdraw), one diagram per switching state with the
    conducting path highlighted, alongside simulated waveforms. Each session's board is saved in
    `notes/boards/` and opens later from disk, offline, with its diagrams embedded.
+   Use "All boards" to look back at earlier ones mid-session: the tab stays where you put it
+   (a "live board →" link takes you back) until Claude moves on to a new board.
 8. **Notes.** It writes LaTeX notes per topic into `notes/` (they render in VS Code, Obsidian, GitHub…)
    and keeps `notes/_progress.md` with your confidence and review dates.
 
@@ -137,7 +139,7 @@ skill/mr-engineering/scripts/    sync.py (document cache), render.py (page → P
                                  board.py (the maths board: files, live localhost server),
                                  figure.py (theme-aware circuit diagrams and waveform plots)
 skill/mr-engineering/board-assets/  board page code + vendored KaTeX and marked (MIT, see LICENSES.md)
-tests/                           python3 -m unittest discover -s tests ; node tests/test_board_js.mjs
+tests/                           python3 -m unittest discover -s tests ; node tests/test_board_js.mjs ; node tests/test_board_follow.mjs
 agents/course-reader.md          the Haiku document reader
 ```
 

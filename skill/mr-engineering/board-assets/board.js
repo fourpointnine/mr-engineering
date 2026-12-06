@@ -49,18 +49,36 @@
     status.className = cls;
   }
 
+  function liveLink(current) {
+    if (!status) return;
+    status.className = "";
+    status.textContent = "";
+    const a = document.createElement("a");
+    a.href = encodeURIComponent(current) + ".html";
+    a.textContent = "live board →";
+    status.appendChild(a);
+  }
+
   show(board.source, live);
   if (!live) { setStatus("saved board", "saved"); return; }
+
+  // The tab follows the session only when the session moves to a new board. Browsing an older
+  // board (from "All boards") must not snap back, so the current board seen at the first poll is
+  // the baseline, and only a later change to it navigates.
+  let seenCurrent = null;
 
   async function poll() {
     try {
       const r = await fetch("/api/state?board=" + encodeURIComponent(board.name), { cache: "no-store" });
       const state = await r.json();
-      setStatus("live", "live");
-      if (state.current && state.current !== board.name) {
+      const moved = seenCurrent !== null && state.current && state.current !== seenCurrent;
+      seenCurrent = state.current || seenCurrent;
+      if (moved && state.current !== board.name) {
         location.href = encodeURIComponent(state.current) + ".html";
         return;
       }
+      if (state.current && state.current !== board.name) liveLink(state.current);
+      else setStatus("live", "live");
       if (state.version !== board.version) {
         const md = await fetch(encodeURIComponent(board.name) + ".md", { cache: "no-store" });
         board.source = await md.text();
