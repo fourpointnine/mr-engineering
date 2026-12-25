@@ -22,14 +22,15 @@ circuits, power electronics, signals, control, statics, dynamics, thermodynamics
 6. **Marking.** You get a verdict, your *first* error quoted and named (sign, units, concept…),
    one thing you did well, and what to do next. When you're stuck, hints come in steps.
    It doesn't hand over a full solution until you ask after trying.
-7. **The board.** The terminal can't show real equations, so a browser tab opens beside it at the
-   start of a session. Fractions, integrals, matrices and worked steps appear there typeset,
-   newest at the bottom, updating by themselves. Short bits like `sin²x` or `V_m sin ωt` stay in the
-   terminal. Circuits are drawn there too (Schemdraw), one diagram per switching state with the
-   conducting path highlighted, alongside simulated waveforms. Each session's board is saved in
-   `notes/boards/` and opens later from disk, offline, with its diagrams embedded.
-   Use "All boards" to look back at earlier ones mid-session: the tab stays where you put it
-   (a "live board →" link takes you back) until Claude moves on to a new board.
+7. **The study site.** The terminal can't show real equations, so a small local site opens beside it.
+   Each module has two tabs: **Questions**, with boxes you type answers into and your progress, and
+   **Notes**, where explanations appear typeset with circuits and simulated waveforms. Notes and
+   questions on the same subject link to each other. The page you have open *is* the context: Claude
+   knows which question you're on, marks what you submit there, and a new session picks up at the page
+   you left. The header shows whether a session is listening. Without one you can still read and
+   answer, and it is marked next time. Everything is saved in `notes/boards/` and opens offline too.
+   **Several modules:** keep each in its own folder side by side (`eee5013/`, `eee5014/`) and switch
+   with the menu at the top left. Ask Claude to start a new one.
 8. **Notes.** It writes LaTeX notes per topic into `notes/` (they render in VS Code, Obsidian, GitHub…)
    and keeps `notes/_progress.md` with your confidence and review dates.
 
@@ -85,7 +86,7 @@ happens once.
 |---|---|---|
 | `notes/<topic>.md` | your LaTeX notes, plus `notes/figures/` | yes, they're yours |
 | `notes/_progress.md` | topics, confidence, review dates, misconceptions | yes |
-| `notes/boards/` | each session's board (`<date>-<topic>.html` + `.md` source), `index.html` lists them | yes, open them any time |
+| `notes/boards/` | the site's pages (`<date>-<topic>.html` + `.md` source), your answers and marks (`.json`); `index.html` is the front page | yes, open them any time |
 | `.mr-cache/digests/` | Haiku's summary of each document | yes, they cost a little to regenerate |
 | `.mr-cache/text/`, `pages/`, `manifest.json`, `INDEX.md` | extracted text, page images, change tracking | rebuilt automatically, safe to delete |
 
@@ -113,8 +114,9 @@ without it the installer falls back to copying.
   before using any AI tool on assessed work.
 - **Copyright.** Course PDFs and their summaries usually belong to your lecturer or university.
   Don't publish them, for example in a public git repo.
-- **The board's server** listens only on your own machine (`127.0.0.1`) and stops by itself
-  10 minutes after you close the tab. Closed the tab by accident? Ask Claude to reopen the board.
+- **The site's server** listens only on your own machine (`127.0.0.1`, normally port 8713) and stops by
+  itself 12 hours after the last tab closes. It starts again with your next session. The folder above
+  your modules gets a small `.mr-site/` folder that remembers your last page.
 - **Scanned PDFs** without a text layer give little text. The reader can still look at the pages as
   images, but PDFs with selectable text work much better.
 - **"Agent type 'course-reader' not found"** means Claude Code was already running when you installed.
@@ -136,9 +138,9 @@ without it the installer falls back to copying.
 install.py                       installer / updater / uninstaller
 skill/mr-engineering/SKILL.md    the tutor's instructions
 skill/mr-engineering/scripts/    sync.py (document cache), render.py (page → PNG for figures),
-                                 board.py (the maths board: files, live localhost server),
+                                 board.py (the study site: pages, answers, localhost server),
                                  figure.py (theme-aware circuit diagrams and waveform plots)
-skill/mr-engineering/board-assets/  board page code + vendored KaTeX and marked (MIT, see LICENSES.md)
+skill/mr-engineering/board-assets/  page code (site.js, board.js, board.css) + vendored KaTeX and marked (MIT, see LICENSES.md)
 tests/                           python3 -m unittest discover -s tests ; node tests/test_board_js.mjs ; node tests/test_board_follow.mjs
 agents/course-reader.md          the Haiku document reader
 ```
