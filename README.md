@@ -94,6 +94,29 @@ Adding, changing, renaming or deleting documents is handled automatically. Every
 checking file fingerprints, which takes milliseconds. Only new or changed documents are read again,
 and summaries of deleted documents are removed.
 
+## Moving to another PC
+
+Ask Claude to *"export my courses"*, or run it yourself on the folder that holds your modules:
+
+```bash
+python skill/mr-engineering/scripts/package.py export path/to/my-studies
+```
+
+That writes one file, `mr-engineering-<date>.pyz`, beside the folder. Copy it to the other PC, install Python 3.10+
+and Claude Code there, and run:
+
+```bash
+python mr-engineering-<date>.pyz      # Windows: py mr-engineering-<date>.pyz
+```
+
+It restores your documents, notes, progress, boards, answers, marks, digests and Claude's memory into a folder with
+the original name (`--to FOLDER` to choose another), then installs the skill. Files are checked before anything is
+written. If a different version of a file is already there it stops and lists them; `--overwrite` replaces them.
+
+- Not included: past Claude conversations, page images and the Python environment (both rebuilt automatically).
+- The file is **not encrypted** and holds your course documents and work. Move it by USB stick or private storage.
+- Importing runs the installer inside the file, so only import packages you made yourself.
+
 ## Updating and uninstalling
 
 ```bash
@@ -139,7 +162,8 @@ install.py                       installer / updater / uninstaller
 skill/mr-engineering/SKILL.md    the tutor's instructions
 skill/mr-engineering/scripts/    sync.py (document cache), render.py (page → PNG for figures),
                                  board.py (the study site: pages, answers, localhost server),
-                                 figure.py (theme-aware circuit diagrams and waveform plots)
+                                 figure.py (theme-aware circuit diagrams and waveform plots),
+                                 package.py (export and import a study folder as one file)
 skill/mr-engineering/board-assets/  page code (site.js, board.js, board.css) + vendored KaTeX and marked (MIT, see LICENSES.md)
 tests/                           python3 -m unittest discover -s tests ; node tests/test_board_js.mjs ; node tests/test_board_follow.mjs
 agents/course-reader.md          the Haiku document reader

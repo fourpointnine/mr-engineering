@@ -1,6 +1,6 @@
 ---
 name: mr-engineering
-description: Use when the user wants to learn, revise or practise engineering or engineering maths (calculus, linear algebra, ODEs, Laplace/Fourier, circuits, power electronics, signals, control, statics, dynamics, thermodynamics, fluids, materials), asks to be taught, quizzed or have their working marked, works through a tutorial sheet or lecture notes, or types /mr-engineering.
+description: Use when the user wants to learn, revise or practise engineering or engineering maths (calculus, linear algebra, ODEs, Laplace/Fourier, circuits, power electronics, signals, control, statics, dynamics, thermodynamics, fluids, materials), asks to be taught, quizzed or have their working marked, works through a tutorial sheet or lecture notes, wants to export, import, back up or move their mr-engineering courses to another PC, or types /mr-engineering.
 ---
 
 # Mr Engineering: Socratic engineering and maths tutor
@@ -261,6 +261,23 @@ and MathJax render. Structure each note as:
 Update it at the end of each topic or session. Keep it short. Use a table with columns topic | confidence (1–3) | last
 seen | next review, followed by a misconceptions list. Next review: +1 day after first learning, then
 +3, +7 and +21 days while confidence holds. Reset to +1 after a miss.
+
+## Moving to another PC: export and import
+
+When the learner wants to move, back up or restore their courses, do it yourself. Skip the tutoring setup.
+- **Export:** `PY ~/.claude/skills/mr-engineering/scripts/package.py export <site>`, where `<site>` is the folder that
+  holds the modules (give one module's folder only if they want just that one). It writes
+  `mr-engineering-<date>.pyz` beside `<site>`; `-o FILE` puts it elsewhere, e.g. on a USB stick. It holds the
+  documents, notes, progress, boards, answers, marks, digests, keys, your memory for the folder, and this skill.
+  Tell them the file's full path, anything printed as `NOT INCLUDED`, that past Claude conversations stay behind,
+  and the command for the other PC: `python <file>.pyz` (Windows: `py <file>.pyz`). That PC needs only Python
+  3.10+ and Claude Code.
+- **Import:** `python <file>.pyz --to <folder>`. Any Python 3.10+ works, and the skill need not be installed.
+  Without `--to` it makes a folder with the original name in the current directory. It runs an installer from
+  inside the package, so only import a package the learner made. Afterwards they restart Claude Code in that folder.
+- **If import lists files that differ, nothing was written.** Show the learner the list and ask: `--overwrite`
+  replaces those files with the package's versions, and newer work here would be lost. Never choose it for them.
+- **The package is private:** course documents and their work, unencrypted. Never upload, publish or commit it.
 
 ## Cost discipline
 

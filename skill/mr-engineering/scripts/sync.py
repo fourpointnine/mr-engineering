@@ -118,7 +118,7 @@ def main() -> None:
     new: dict[str, dict] = {}
     added, changed, unchanged = [], [], []
     for doc in docs:
-        rel = str(doc.relative_to(course))
+        rel = doc.relative_to(course).as_posix()  # the same on Windows, so digests survive a move
         st = doc.stat()
         prev = old.get(rel)
         if prev and prev["size"] == st.st_size and prev["mtime_ns"] == st.st_mtime_ns:

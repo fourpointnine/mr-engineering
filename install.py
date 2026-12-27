@@ -102,6 +102,8 @@ def main() -> None:
     print(f"Installing into {base}")
     print(f"  skill: {place(SKILL_SRC, skill_dest, args.link)}  -> {skill_dest}")
     print(f"  agent: {place(AGENT_SRC, agent_dest, args.link)}  -> {agent_dest}")
+    if not skill_dest.is_symlink():
+        shutil.copy2(REPO / "install.py", skill_dest / "install.py")  # so package.py can put it in a package
     make_venv(skill_dest)
     print("\nDone. Restart Claude Code, open it in a folder with your course documents and type /mr-engineering")
 
